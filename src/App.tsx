@@ -14,19 +14,6 @@ import { Snowfall } from './components/Snowfall';
 import { EnvelopeCard } from './components/EnvelopeCard';
 import { LetterModal } from './components/LetterModal';
 
-const READ_STORAGE_KEY = 'paramiamor_december_read_v1';
-
-function loadReadLetters(): LetterTheme[] {
-  try {
-    const raw = window.localStorage.getItem(READ_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 function getInitialPreviewMode(): boolean {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -40,7 +27,7 @@ function App() {
   const [now, setNow] = useState<Date>(() => new Date());
   const [previewMode, setPreviewMode] = useState<boolean>(getInitialPreviewMode);
   const [activeLetter, setActiveLetter] = useState<DecemberLetter | null>(null);
-  const [readLetters, setReadLetters] = useState<LetterTheme[]>(loadReadLetters);
+  const [readLetters, setReadLetters] = useState<LetterTheme[]>([]);
 
   // Audio player state (preserves /public/music/oursong.mp3)
   const [isPlaying, setIsPlaying] = useState(false);
@@ -68,16 +55,8 @@ function App() {
 
   const handleOpenLetter = (letter: DecemberLetter) => {
     setActiveLetter(letter);
-    setReadLetters((prev) => {
-      if (prev.includes(letter.id)) return prev;
-      const next = [...prev, letter.id];
-      try {
-        window.localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage errors in private browsing
-      }
-      return next;
-    });
+    if (previewMode) return;
+    setReadLetters((prev) => (prev.includes(letter.id) ? prev : [...prev, letter.id]));
   };
 
   const handleNavigateLetter = (direction: 'prev' | 'next') => {
