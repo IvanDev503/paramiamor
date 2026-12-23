@@ -1,3 +1,162 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #12090c;
+    color: #faf3e7;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(163, 56, 74, 0.22), transparent 65%),
+      radial-gradient(ellipse 60% 45% at 85% 85%, rgba(212, 175, 122, 0.12), transparent 60%),
+      radial-gradient(ellipse 55% 45% at 15% 75%, rgba(53, 102, 78, 0.12), transparent 60%),
+      #12090c;
+    overflow-x: hidden;
+  }
+}
+
+/* Subtle paper grain texture for parchment letters */
+.paper-texture {
+  background-color: #faf3e7;
+  background-image:
+    radial-gradient(rgba(148, 109, 58, 0.06) 1px, transparent 0),
+    radial-gradient(rgba(94, 24, 38, 0.03) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(243, 229, 207, 0.35) 100%);
+  background-size: 24px 24px, 36px 36px, 100% 100%;
+  background-position: 0 0, 12px 12px, 0 0;
+}
+
+/* Envelope card surface with subtle tactile depth */
+.envelope-surface {
+  background: linear-gradient(160deg, rgba(42, 21, 28, 0.92) 0%, rgba(24, 12, 16, 0.96) 100%);
+  box-shadow:
+    0 24px 48px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(241, 223, 193, 0.14);
+}
+
+.envelope-surface:hover {
+  box-shadow:
+    0 32px 64px -16px rgba(0, 0, 0, 0.8),
+    0 0 36px -12px rgba(212, 175, 122, 0.22),
+    inset 0 1px 0 rgba(241, 223, 193, 0.25);
+}
+
+/* Wax seal tactile styling */
+.wax-seal {
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.45),
+    inset 0 2px 4px rgba(255, 255, 255, 0.28),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Gentle drifting snow / starlight embers */
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--flake-opacity, 0.6);
+  }
+  88% {
+    opacity: var(--flake-opacity, 0.6);
+  }
+  100% {
+    transform: translate3d(var(--drift-x, 24px), 108vh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+.animate-snowfall {
+  animation: snowfall var(--fall-duration, 16s) linear infinite;
+  animation-delay: var(--fall-delay, 0s);
+}
+
+/* Letter unfold & modal entrance */
+@keyframes letterUnfold {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-letter-unfold {
+  animation: letterUnfold 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes modalBackdrop {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-backdrop {
+  animation: modalBackdrop 0.35s ease-out forwards;
+}
+
+@keyframes burstFloat {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.6) rotate(0deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, -120px)) scale(1.15) rotate(var(--rot, 25deg));
+  }
+}
+
+.animate-burst {
+  animation: burstFloat 1.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes gentleFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: gentleFadeUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Custom scrollbar for long letters */
+.letter-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.letter-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.letter-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 109, 58, 0.32);
+  border-radius: 9999px;
+}
+
+.letter-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 109, 58, 0.52);
+}

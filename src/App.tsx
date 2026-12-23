@@ -1,288 +1,262 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Heart, Sparkles, Star, Music, VolumeX, Volume2, Play, Pause } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Music,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+  KeyRound,
+  Heart,
+} from 'lucide-react';
+import { DECEMBER_LETTERS, DecemberLetter, LetterTheme } from './data/letters';
+import { getLetterUnlockStatus } from './utils/adventDates';
+import { Snowfall } from './components/Snowfall';
+import { EnvelopeCard } from './components/EnvelopeCard';
+import { LetterModal } from './components/LetterModal';
 
-interface Particle {
-  id: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  type: 'heart' | 'sparkle' | 'star';
+const READ_STORAGE_KEY = 'paramiamor_december_read_v1';
+
+function loadReadLetters(): LetterTheme[] {
+  try {
+    const raw = window.localStorage.getItem(READ_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function getInitialPreviewMode(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('preview') === 'true';
+  } catch {
+    return false;
+  }
 }
 
 function App() {
-  const [particles, setParticles] = useState<Particle[]>([]);
-  const [showMessage, setShowMessage] = useState(false);
-  const [currentMessage, setCurrentMessage] = useState(0);
-  const [currentBackground, setCurrentBackground] = useState(0);
-  const [clickCount, setClickCount] = useState(0);
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [previewMode, setPreviewMode] = useState<boolean>(getInitialPreviewMode);
+  const [activeLetter, setActiveLetter] = useState<DecemberLetter | null>(null);
+  const [readLetters, setReadLetters] = useState<LetterTheme[]>(loadReadLetters);
+
+  // Audio player state (preserves /public/music/oursong.mp3)
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
 
-  const backgroundImages = [
-    '/images/foto1.jpg',
-    '/images/foto2.jpg', 
-    '/images/foto3.jpg',
-    '/images/foto4.jpg',
-    '/images/foto5.jpg',
-    'https://images.pexels.com/photos/1024993/pexels-photo-1024993.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop',
-    'https://images.pexels.com/photos/1762851/pexels-photo-1762851.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop',
-    'https://images.pexels.com/photos/1024967/pexels-photo-1024967.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop'
-  ];
-
-  const loveMessages = [
-    "Respeto profundamente la mujer increíble que eres 🌹",
-    "Admiro tu fuerza, tu inteligencia y tu corazón noble 💎",
-    "Mi amor por ti crece cada día como las flores en primavera 🌸",
-    "Apoyo todos tus sueños y estaré siempre a tu lado 🤝",
-    "Agradezco al universo por ponerte en mi camino ✨",
-    "Tu sabiduría y bondad me inspiran a ser mejor persona 🌟",
-    "Valoro cada momento, cada sonrisa, cada abrazo tuyo 💕",
-    "Eres mi compañera, mi confidente, mi mejor amiga 👫",
-    "Tu amor me da la fuerza para conquistar cualquier desafío 💪",
-    "Gracias por ser la luz que ilumina mis días más oscuros 🕯️"
-  ];
-
-  const deepFeelings = [
-    { title: "Mi Respeto", message: "Respeto tu independencia, tus decisiones y tu forma única de ver el mundo", icon: "🙏" },
-    { title: "Mi Admiración", message: "Admiro tu valentía para perseguir tus sueños y tu capacidad de amar sin límites", icon: "⭐" },
-    { title: "Mi Apoyo", message: "Siempre estaré aquí para apoyarte, celebrar tus triunfos y consolarte en los momentos difíciles", icon: "🤝" },
-    { title: "Mi Gratitud", message: "Agradezco cada día que compartes conmigo, cada lección que me enseñas", icon: "🙏" },
-    { title: "Mi Amor Incondicional", message: "Te amo no solo por quien eres, sino por quien me ayudas a ser", icon: "💖" },
-    { title: "Mi Compromiso", message: "Me comprometo a amarte, respetarte y valorarte todos los días de mi vida", icon: "💍" },
-    { title: "Mi Protección", message: "Protegeré tu corazón, tus sueños y tu felicidad como el tesoro más preciado", icon: "🛡️" },
-    { title: "Mi Devoción", message: "Eres mi inspiración diaria, mi razón para sonreír y mi hogar del alma", icon: "🏠" }
-  ];
-
+  // Refresh clock every 30 seconds for live Advent countdowns
   useEffect(() => {
-    const timer = setTimeout(() => setShowMessage(true), 1000);
-    return () => clearTimeout(timer);
+    const timer = window.setInterval(() => setNow(new Date()), 30000);
+    return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentMessage(prev => (prev + 1) % loveMessages.length);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
+  const statuses = useMemo(
+    () =>
+      DECEMBER_LETTERS.map((letter) =>
+        getLetterUnlockStatus(letter.day, now, previewMode)
+      ),
+    [now, previewMode]
+  );
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentBackground(prev => (prev + 1) % backgroundImages.length);
-    }, 8000);
-    return () => clearInterval(interval);
-  }, []);
+  const unlockedLetters = useMemo(
+    () => DECEMBER_LETTERS.filter((_, idx) => statuses[idx].isUnlocked),
+    [statuses]
+  );
 
-  const createParticle = (x: number, y: number): Particle => {
-    const types: Array<'heart' | 'sparkle' | 'star'> = ['heart', 'sparkle', 'star'];
-    const colors = ['#ff6b9d', '#ffd93d', '#6bcf7f', '#4ecdc4', '#45b7d1', '#f093fb', '#ff9a9e'];
-
-    return {
-      id: Math.random(),
-      x,
-      y,
-      vx: (Math.random() - 0.5) * 6,
-      vy: Math.random() * -4 - 2,
-      size: Math.random() * 25 + 15,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      type: types[Math.floor(Math.random() * types.length)]
-    };
+  const handleOpenLetter = (letter: DecemberLetter) => {
+    setActiveLetter(letter);
+    setReadLetters((prev) => {
+      if (prev.includes(letter.id)) return prev;
+      const next = [...prev, letter.id];
+      try {
+        window.localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors in private browsing
+      }
+      return next;
+    });
   };
 
-  const handleClick = (e: React.MouseEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const newParticles = Array.from({ length: 12 }, () => createParticle(x, y));
-    setParticles(prev => [...prev, ...newParticles]);
-    setClickCount(prev => prev + 1);
-
-    setTimeout(() => {
-      setParticles(prev => prev.filter(p => !newParticles.includes(p)));
-    }, 4000);
+  const handleNavigateLetter = (direction: 'prev' | 'next') => {
+    if (!activeLetter) return;
+    const currentIdx = unlockedLetters.findIndex((l) => l.id === activeLetter.id);
+    if (currentIdx === -1) return;
+    const targetIdx = direction === 'prev' ? currentIdx - 1 : currentIdx + 1;
+    const target = unlockedLetters[targetIdx];
+    if (target) {
+      handleOpenLetter(target);
+    }
   };
+
+  const activeUnlockedIndex = activeLetter
+    ? unlockedLetters.findIndex((l) => l.id === activeLetter.id)
+    : -1;
 
   const toggleMusic = () => {
-    if (audioRef.current) {
-      if (isPlaying) {
-        audioRef.current.pause();
-      } else {
-        audioRef.current.play().catch(console.error);
-      }
-      setIsPlaying(!isPlaying);
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (isPlaying) {
+      audio.pause();
+    } else {
+      audio.play().catch(() => {
+        // Browser may block autoplay without gesture; button click satisfies gesture
+      });
     }
   };
 
   const toggleMute = () => {
-    if (audioRef.current) {
-      audioRef.current.muted = !isMuted;
-      setIsMuted(!isMuted);
-    }
-  };
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setParticles(prev => prev.map(p => ({
-        ...p,
-        x: p.x + p.vx,
-        y: p.y + p.vy,
-        vy: p.vy + 0.15
-      })));
-    }, 16);
-    return () => clearInterval(interval);
-  }, []);
-
-  const renderParticleIcon = (p: Particle) => {
-    const style = {
-      position: 'absolute' as const,
-      left: p.x,
-      top: p.y,
-      color: p.color,
-      fontSize: p.size,
-      pointerEvents: 'none' as const,
-      animation: 'float 4s ease-out forwards',
-      zIndex: 10,
-      filter: 'drop-shadow(0 0 8px rgba(255, 255, 255, 0.8))'
-    };
-
-    switch (p.type) {
-      case 'heart': return <Heart key={p.id} style={style} fill={p.color} />;
-      case 'sparkle': return <Sparkles key={p.id} style={style} />;
-      case 'star': return <Star key={p.id} style={style} fill={p.color} />;
-      default: return null;
-    }
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.muted = !isMuted;
+    setIsMuted(!isMuted);
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden cursor-pointer" onClick={handleClick}>
-      {/* Audio local desde /public/music/oursong.mp3 */}
+    <div className="relative min-h-screen flex flex-col text-parchment-50 selection:bg-champagne-400/30 selection:text-parchment-50">
+      <Snowfall />
+
+      {/* Local soundtrack from /public/music/oursong.mp3 */}
       <audio
         ref={audioRef}
         loop
-        onEnded={() => setIsPlaying(false)}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        onError={() => alert("No se pudo cargar la canción 😢")}
+        onEnded={() => setIsPlaying(false)}
       >
         <source src="/music/oursong.mp3" type="audio/mpeg" />
-        Tu navegador no soporta el elemento de audio.
       </audio>
 
-      {/* Controles de música */}
-      <div className="fixed top-6 right-6 z-50 flex space-x-3">
-        <button onClick={(e) => { e.stopPropagation(); toggleMusic(); }}
-          className="bg-white/20 backdrop-blur-lg rounded-full p-3 border border-white/30 hover:bg-white/30 transition-all duration-300 shadow-lg">
-          {isPlaying ? <Pause className="w-6 h-6 text-white" /> : <Play className="w-6 h-6 text-white" />}
-        </button>
-        <button onClick={(e) => { e.stopPropagation(); toggleMute(); }}
-          className="bg-white/20 backdrop-blur-lg rounded-full p-3 border border-white/30 hover:bg-white/30 transition-all duration-300 shadow-lg">
-          {isMuted ? <VolumeX className="w-6 h-6 text-white" /> : <Volume2 className="w-6 h-6 text-white" />}
-        </button>
-      </div>
-
-      {/* Fondos animados */}
-      {backgroundImages.map((image, index) => (
-        <div key={index} className={`absolute inset-0 bg-cover bg-center transition-opacity duration-3000 ${
-          index === currentBackground ? 'opacity-60' : 'opacity-0'}`}
-          style={{ backgroundImage: `url(${image})`, filter: 'blur(1px)' }} />
-      ))}
-
-      <div className="absolute inset-0 bg-gradient-to-br from-pink-900/70 via-purple-900/70 to-indigo-900/70" />
-
-      {/* Estrellas */}
-      <div className="absolute inset-0">
-        {Array.from({ length: 80 }).map((_, i) => (
-          <div key={i} className="absolute w-1 h-1 bg-white rounded-full animate-pulse"
-            style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`,
-              animationDelay: `${Math.random() * 4}s`,
-              animationDuration: `${2 + Math.random() * 3}s`,
-              boxShadow: '0 0 6px rgba(255, 255, 255, 0.8)'
-            }} />
-        ))}
-      </div>
-
-      {particles.map(renderParticleIcon)}
-
-      {/* Contenido */}
-      <div className="relative z-20 flex flex-col items-center justify-center min-h-screen p-6 text-center">
-        <div className="mb-8">
-          <h1 className="text-7xl md:text-9xl font-bold text-white mb-6 animate-pulse filter drop-shadow-2xl">💝</h1>
-          <h2 className="text-5xl md:text-7xl font-bold text-white mb-4 bg-clip-text text-transparent bg-gradient-to-r from-pink-200 via-rose-200 to-yellow-200 filter drop-shadow-lg">Para Mi Amorcito Hermosa</h2>
-          <p className="text-xl md:text-3xl text-pink-100 font-light filter drop-shadow-md">Una declaración con todo el corazón de mi alma</p>
+      {/* Top navigation / music bar */}
+      <header className="relative z-20 w-full max-w-6xl mx-auto px-6 pt-6 sm:pt-8 flex items-center justify-between">
+        <div className="flex items-center gap-2.5 text-champagne-300/90">
+          <Heart className="w-4 h-4 text-crimson-400" fill="currentColor" />
+          <span className="font-display italic text-lg tracking-wide text-parchment-100">
+            Para mi amor
+          </span>
         </div>
 
-        {showMessage && (
-          <div className="max-w-5xl mx-auto mb-12">
-            <div className="bg-white/15 backdrop-blur-xl rounded-3xl p-8 md:p-12 border border-white/20 shadow-2xl hover:bg-white/20 transition-all duration-500">
-              <p className="text-2xl md:text-4xl text-white font-medium leading-relaxed animate-fade-in filter drop-shadow-md">
-                {loveMessages[currentMessage]}
-              </p>
-            </div>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            id="music-play-toggle"
+            type="button"
+            onClick={toggleMusic}
+            aria-label={isPlaying ? 'Pausar nuestra canción' : 'Reproducir nuestra canción'}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-velvet-900/80 border border-champagne-400/25 hover:border-champagne-300/50 text-xs text-parchment-100 backdrop-blur-md transition-all duration-300 shadow-lg"
+          >
+            <Music className="w-3.5 h-3.5 text-champagne-300" />
+            <span className="hidden sm:inline tracking-wide">
+              {isPlaying ? 'Sonando' : 'Nuestra canción'}
+            </span>
+            {isPlaying ? (
+              <Pause className="w-3.5 h-3.5 text-champagne-300" />
+            ) : (
+              <Play className="w-3.5 h-3.5 text-champagne-300" />
+            )}
+          </button>
 
-        {clickCount > 0 && (
-          <div className="mb-8 animate-bounce">
-            <div className="bg-gradient-to-r from-pink-500 to-rose-500 text-white px-8 py-4 rounded-full shadow-xl border border-white/20">
-              <p className="text-xl font-semibold filter drop-shadow-sm">
-                ¡Has creado {clickCount} explosiones de amor! 💕✨
-              </p>
-            </div>
-          </div>
-        )}
+          <button
+            id="music-mute-toggle"
+            type="button"
+            onClick={toggleMute}
+            aria-label={isMuted ? 'Activar sonido' : 'Silenciar'}
+            className="p-2 rounded-full bg-velvet-900/80 border border-champagne-400/25 hover:border-champagne-300/50 text-champagne-300 backdrop-blur-md transition-all duration-300 shadow-lg"
+          >
+            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto mb-12">
-          {deepFeelings.slice(0, Math.min(8, clickCount + 3)).map((f, index) => (
-            <div key={index}
-              className="bg-white/10 backdrop-blur-lg rounded-3xl p-6 border border-white/20 hover:bg-white/20 transition-all duration-500 transform hover:scale-105 hover:rotate-1 shadow-xl"
-              style={{ animationDelay: `${index * 0.3}s` }}>
-              <div className="text-4xl mb-4 filter drop-shadow-lg">{f.icon}</div>
-              <h3 className="text-white text-lg md:text-xl font-bold mb-3 filter drop-shadow-md">{f.title}</h3>
-              <p className="text-pink-100 text-sm md:text-base leading-relaxed filter drop-shadow-sm">{f.message}</p>
-            </div>
+      {/* Main Advent content */}
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-6 py-10 sm:py-14 flex flex-col justify-center">
+        {/* Hero editorial header */}
+        <section className="text-center max-w-2xl mx-auto mb-12 sm:mb-16 animate-fade-up">
+          <p className="text-xs font-medium tracking-[0.3em] uppercase text-champagne-300/90">
+            Adviento de Diciembre · 22 · 24 · 27
+          </p>
+
+          <h1 className="mt-4 font-display text-5xl sm:text-6xl md:text-7xl font-medium tracking-tight text-parchment-50 leading-[1.06]">
+            Tres cartas para{' '}
+            <span className="italic text-champagne-300">nuestro diciembre</span>
+          </h1>
+
+          <p className="mt-5 font-serif text-base sm:text-lg text-parchment-200/80 leading-relaxed font-normal">
+            Guardé en estos tres sobres todo lo que a veces el papel no me deja decirte sin
+            miedo. Cada fecha guarda una carta escrita con el corazón, pensada solo para ti.
+          </p>
+
+          {/* Subtle timeline ornament */}
+          <div className="mt-7 flex items-center justify-center gap-3 text-xs text-champagne-300/75">
+            <span className="h-px w-10 bg-champagne-400/30" />
+            <span className="tracking-[0.2em] uppercase">
+              {readLetters.length === 0
+                ? 'Elige un sobre disponible'
+                : `${readLetters.length} de 3 cartas leídas`}
+            </span>
+            <span className="h-px w-10 bg-champagne-400/30" />
+          </div>
+        </section>
+
+        {/* Three Advent Envelope Cards */}
+        <section
+          aria-label="Cartas de diciembre"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch"
+        >
+          {DECEMBER_LETTERS.map((letter, idx) => (
+            <EnvelopeCard
+              key={letter.id}
+              letter={letter}
+              status={statuses[idx]}
+              hasBeenRead={readLetters.includes(letter.id)}
+              index={idx}
+              onOpen={handleOpenLetter}
+            />
           ))}
-        </div>
+        </section>
 
-        <div className="text-center mb-8">
-          <p className="text-pink-100 text-xl mb-6 animate-pulse filter drop-shadow-md">✨ Haz clic en cualquier parte para crear magia romántica ✨</p>
-          <div className="flex justify-center space-x-6 text-5xl animate-bounce">
-            <Heart className="text-pink-300 filter drop-shadow-lg" fill="currentColor" />
-            <Sparkles className="text-yellow-300 filter drop-shadow-lg" />
-            <Heart className="text-red-300 filter drop-shadow-lg" fill="currentColor" />
-          </div>
-        </div>
-
-        <div className="text-center max-w-4xl mx-auto">
-          <p className="text-white text-2xl md:text-3xl font-light mb-6 filter drop-shadow-md">
-            Este código fue escrito con amor infinito, cada línea pensada en ti
+        {/* Subtle closing dedication */}
+        <section className="mt-14 sm:mt-16 text-center max-w-xl mx-auto">
+          <p className="font-serif italic text-sm sm:text-base text-parchment-200/65 leading-relaxed">
+            “Donde está Dios y estás tú, siempre tendré un motivo para agradecer y seguir
+            adelante.”
           </p>
-          <p className="text-pink-200 text-lg md:text-xl filter drop-shadow-sm">
-            Porque el amor verdadero también se puede programar 💻💕
-          </p>
-          <div className="mt-8 text-6xl animate-pulse">🌹💖🌹</div>
-        </div>
-      </div>
+        </section>
+      </main>
 
-      <style jsx>{`
-        @keyframes float {
-          0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
-          50% { transform: translateY(-50px) rotate(180deg) scale(1.2); opacity: 0.8; }
-          100% { transform: translateY(-120px) rotate(360deg) scale(0.8); opacity: 0; }
-        }
-        @keyframes fade-in {
-          0% { opacity: 0; transform: translateY(30px) scale(0.9); }
-          100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .animate-fade-in { animation: fade-in 1.5s ease-out; }
-        .transition-opacity { transition-property: opacity; }
-        .duration-3000 { transition-duration: 3000ms; }
-      `}</style>
+      {/* Quiet footer with discreet preview toggle */}
+      <footer className="relative z-10 w-full max-w-6xl mx-auto px-6 py-7 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-parchment-200/50">
+        <p>Hecho con amor, cuidando cada palabra — hoy y siempre.</p>
+
+        <button
+          id="preview-mode-toggle"
+          type="button"
+          onClick={() => setPreviewMode((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-colors ${
+            previewMode
+              ? 'border-champagne-400/40 bg-champagne-400/10 text-champagne-300'
+              : 'border-white/10 hover:border-white/20 text-parchment-200/55 hover:text-parchment-200/80'
+          }`}
+        >
+          <KeyRound className="w-3.5 h-3.5" />
+          {previewMode ? 'Vista previa activa (todas abiertas)' : 'Modo vista previa'}
+        </button>
+      </footer>
+
+      {/* Unfolded Letter Modal */}
+      {activeLetter && (
+        <LetterModal
+          letter={activeLetter}
+          onClose={() => setActiveLetter(null)}
+          onNavigate={handleNavigateLetter}
+          canGoPrev={activeUnlockedIndex > 0}
+          canGoNext={
+            activeUnlockedIndex !== -1 &&
+            activeUnlockedIndex < unlockedLetters.length - 1
+          }
+        />
+      )}
     </div>
   );
 }
